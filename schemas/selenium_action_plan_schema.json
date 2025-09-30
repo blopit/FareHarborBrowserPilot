@@ -1,0 +1,294 @@
+{
+  "$id": "https://example.com/schemas/selenium-action-plan.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Selenium Action Plan",
+  "description": "Deterministic, schema-validated plan for Selenium browser automation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "planId", "steps"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0" },
+    "planId": {
+      "type": "string",
+      "description": "Stable identifier for this plan.",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Optional non-executable metadata.",
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": { "type": "string", "format": "date-time" },
+        "locale": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "baseUrl": { "type": "string", "format": "uri" }
+      }
+    },
+    "variables": {
+      "type": "object",
+      "description": "Runtime values the plan may reference.",
+      "additionalProperties": { "$ref": "#/$defs/variableValue" }
+    },
+    "onError": { "$ref": "#/$defs/onErrorPolicy" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "$defs": {
+    "onErrorPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy": { "type": "string", "enum": ["abort", "continue"] }
+      },
+      "default": { "policy": "abort" }
+    },
+    "variableValue": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" }
+      ]
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["by", "value"],
+      "properties": {
+        "by": {
+          "type": "string",
+          "enum": [
+            "css",
+            "xpath",
+            "id",
+            "name",
+            "link_text",
+            "partial_link_text",
+            "tag_name",
+            "class_name",
+            "role",
+            "text"
+          ]
+        },
+        "value": { "type": "string", "minLength": 1 }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector"],
+      "properties": {
+        "selector": { "$ref": "#/$defs/selector" },
+        "visibleOnly": { "type": "boolean", "default": false },
+        "nth": { "type": "integer", "minimum": 0 },
+        "textContains": { "type": "string" },
+        "hrefContains": { "type": "string" }
+      }
+    },
+    "inputValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["literal"],
+          "properties": { "literal": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["secretRef"],
+          "properties": {
+            "secretRef": {
+              "type": "string",
+              "description": "Name of a provided secret (e.g., PASSWORD).",
+              "pattern": "^[A-Z0-9_]{1,64}$"
+            }
+          }
+        }
+      ]
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxAttempts", "intervalMs"],
+      "properties": {
+        "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "intervalMs": { "type": "integer", "minimum": 0, "maximum": 60000 }
+      }
+    },
+    "waitCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "timeoutMs"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "documentReady",
+            "networkIdle",
+            "elementPresent",
+            "elementVisible",
+            "elementClickable",
+            "textPresent",
+            "urlContains",
+            "titleContains"
+          ]
+        },
+        "target": { "$ref": "#/$defs/query" },
+        "text": { "type": "string" },
+        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 120000 }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["elementPresent", "elementVisible", "elementClickable", "textPresent"]
+              }
+            }
+          },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["textPresent"] } } },
+          "then": { "required": ["text"] }
+        }
+      ]
+    },
+    "assertCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["elementCountGte", "urlContains", "titleContains", "textPresent"]
+        },
+        "target": { "$ref": "#/$defs/query" },
+        "text": { "type": "string" },
+        "count": { "type": "integer", "minimum": 0 },
+        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 120000 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "elementCountGte" } } },
+          "then": { "required": ["target", "count"] }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["textPresent"] } } },
+          "then": { "required": ["target", "text"] }
+        }
+      ]
+    },
+    "key": {
+      "type": "string",
+      "enum": [
+        "ENTER",
+        "RETURN",
+        "TAB",
+        "ESCAPE",
+        "BACKSPACE",
+        "DELETE",
+        "SPACE",
+        "ARROW_UP",
+        "ARROW_DOWN",
+        "ARROW_LEFT",
+        "ARROW_RIGHT",
+        "HOME",
+        "END",
+        "PAGE_UP",
+        "PAGE_DOWN",
+        "CTRL",
+        "ALT",
+        "SHIFT",
+        "META"
+      ]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "action"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^s[0-9]{2,4}$",
+          "description": "Monotonic step id (e.g., s01, s02)."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "goTo",
+            "wait",
+            "waitFor",
+            "click",
+            "type",
+            "pressKeys",
+            "hover",
+            "scroll",
+            "selectOption",
+            "switchToFrame",
+            "switchToDefaultContent",
+            "switchToWindow",
+            "screenshot",
+            "assert"
+          ]
+        },
+        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 120000 },
+        "retry": { "$ref": "#/$defs/retry" },
+        "target": { "$ref": "#/$defs/query" },
+        "url": { "type": "string", "format": "uri" },
+        "durationMs": { "type": "integer", "minimum": 0, "maximum": 600000 },
+        "condition": { "$ref": "#/$defs/waitCondition" },
+        "button": { "type": "string", "enum": ["left", "middle", "right"], "default": "left" },
+        "text": { "$ref": "#/$defs/inputValue" },
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/key" }
+        },
+        "scroll": { "type": "string", "enum": ["intoView", "toTop", "toBottom"] },
+        "option": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "by": { "type": "string", "enum": ["value", "text", "index"] },
+            "value": { "type": "string" },
+            "index": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "frame": { "$ref": "#/$defs/query" },
+        "window": { "type": "string", "enum": ["current", "newest"] },
+        "screenshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file path without illegal characters."
+            },
+            "fullPage": { "type": "boolean", "default": false }
+          }
+        },
+        "assert": { "$ref": "#/$defs/assertCondition" }
+      },
+      "allOf": [
+        { "if": { "properties": { "action": { "const": "goTo" } } }, "then": { "required": ["url"] } },
+        { "if": { "properties": { "action": { "const": "wait" } } }, "then": { "required": ["durationMs"] } },
+        { "if": { "properties": { "action": { "const": "waitFor" } } }, "then": { "required": ["condition"] } },
+        {
+          "if": { "properties": { "action": { "enum": ["click", "hover", "scroll", "type", "pressKeys", "selectOption"] } } },
+          "then": { "required": ["target"] }
+        },
+        { "if": { "properties": { "action": { "const": "type" } } }, "then": { "required": ["text"] } },
+        { "if": { "properties": { "action": { "const": "pressKeys" } } }, "then": { "required": ["keys"] } },
+        { "if": { "properties": { "action": { "const": "selectOption" } } }, "then": { "required": ["option"] } },
+        { "if": { "properties": { "action": { "const": "switchToFrame" } } }, "then": { "required": ["frame"] } },
+        { "if": { "properties": { "action": { "const": "switchToWindow" } } }, "then": { "required": ["window"] } },
+        { "if": { "properties": { "action": { "const": "screenshot" } } }, "then": { "required": ["screenshot"] } },
+        { "if": { "properties": { "action": { "const": "assert" } } }, "then": { "required": ["assert"] } }
+      ]
+    }
+  }
+}

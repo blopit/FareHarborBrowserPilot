@@ -1,4 +1,14 @@
+# Created by: gpt-4-turbo
+# Last edited: 2024-12-19 15:45:00 UTC by gpt-4-turbo
+
+import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
+
 import click
+from webdriver_manager.chrome import ChromeDriverManager
 
 from browserpilot.agents.gpt_selenium_agent import GPTSeleniumAgent
 # from browserpilot.agents.goal_agent import GoalAgent
@@ -12,12 +22,18 @@ def cli():
 
 @cli.command()
 @click.argument("instructions")
-@click.option("--chromedriver_path", default="./chromedriver", help="chromedriver path")
+@click.option("--chromedriver_path", default=None, help="chromedriver path (auto-download if not provided)")
 @click.option("--model", default="gpt-4o-mini", help="which model?")
 @click.option("--memory_folder", default=None, help="Memory folder.")
 @click.option("--debug", is_flag=True, help="Enable debugging.")
 @click.option("--output", default=None, help="Instruction output file.")
 def selenium(instructions, chromedriver_path, model, memory_folder, debug, output):
+    # Auto-download ChromeDriver if not provided
+    if chromedriver_path is None:
+        chromedriver_path = ChromeDriverManager().install()
+        if debug:
+            print(f"Using ChromeDriver: {chromedriver_path}")
+    
     with open(instructions, "r") as instructions:
         agent = GPTSeleniumAgent(
             instructions,

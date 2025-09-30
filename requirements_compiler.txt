@@ -1,0 +1,9 @@
+# Additional requirements for the Browser Compiler system
+jsonschema>=4.0.0
+openai>=1.0.0
+
+# Core requirements (should already be installed)
+selenium>=4.0.0
+beautifulsoup4>=4.9.0
+llama-index>=0.8.0
+langchain-openai>=0.1.0
